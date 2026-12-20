@@ -24,16 +24,37 @@ class Conv2D:
         Input x is (N, Cin, H, W). Output is
         (N, Cout, H-kh+1, W-kw+1). No padding, unit stride, no filter flip.
         """
-        # TODO:
-        # - Validate rank and input channel count.
-        # - Allocate output with the valid-convolution dimensions.
-        # - For each output location, multiply each input patch by its filter,
-        #   sum over channels and kernel axes, and add that output channel's bias.
-        # - Cache x for backward. Do not modify x.
-        raise NotImplementedError
+        x = np.asarray(x, dtype=np.float64)
+        if x.ndim != 4:
+            raise ValueError("input must have shape (N, Cin, H, W)")
+        n, c, h, w = x.shape
+        if c != self.in_channels:
+            raise ValueError(f"expected {self.in_channels} input channels, got {c}")
+        kh, kw = self.kernel_size
+        oh, ow = h - kh + 1, w - kw + 1
+        if oh <= 0 or ow <= 0:
+            raise ValueError("input is smaller than the kernel")
+        out = np.empty((n, self.out_channels, oh, ow), dtype=np.float64)
+        for i in range(oh):
+            for j in range(ow):
+                patch = x[:, :, i:i + kh, j:j + kw]  # (N, Cin, kh, kw)
+                out[:, :, i, j] = np.tensordot(patch, self.W, axes=([1, 2, 3], [1, 2, 3]))
+        out += self.b[None, :, None, None]
+        return out, x
 
     def backward(self, dout, cache):
         """Return (dx, grads), where grads has keys 'W' and 'b'."""
-        # TODO: distribute each output derivative to its input patch and filter;
-        # accumulate overlapping contributions to dx, dW, and db.
-        raise NotImplementedError
+        x = cache
+        dout = np.asarray(dout, dtype=np.float64)
+        kh, kw = self.kernel_size
+        _, _, oh, ow = dout.shape
+        dx = np.zeros_like(x)
+        dW = np.zeros_like(self.W)
+        db = dout.sum(axis=(0, 2, 3))
+        for i in range(oh):
+            for j in range(ow):
+                g = dout[:, :, i, j]  # (N, Cout)
+                patch = x[:, :, i:i + kh, j:j + kw]  # (N, Cin, kh, kw)
+                dW += np.tensordot(g, patch, axes=([0], [0]))
+                dx[:, :, i:i + kh, j:j + kw] += np.tensordot(g, self.W, axes=([1], [0]))
+        return dx, {"W": dW, "b": db}
