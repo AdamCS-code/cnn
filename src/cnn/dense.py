@@ -13,10 +13,13 @@ class Dense:
 
     def forward(self, x):
         """Compute x @ W + b for x shaped (batch, in_features)."""
-        # TODO: validate shape; return output and an input cache.
-        raise NotImplementedError
+        x = np.asarray(x, dtype=np.float64)
+        if x.ndim != 2 or x.shape[1] != self.W.shape[0]:
+            raise ValueError(f"input must have shape (batch, {self.W.shape[0]})")
+        return x @ self.W + self.b, x
 
     def backward(self, dout, cache):
         """Return (dx, grads), with grads keys 'W' and 'b'."""
-        # TODO: derive the affine layer gradients.
-        raise NotImplementedError
+        x = cache
+        dout = np.asarray(dout, dtype=np.float64)
+        return dout @ self.W.T, {"W": x.T @ dout, "b": dout.sum(axis=0)}
