@@ -1,5 +1,6 @@
 """A small CNN assembled from the challenge's individual layers."""
 
+from .activations import relu
 from .conv import Conv2D
 from .dense import Dense
 from .pool import MaxPool2D
@@ -25,12 +26,26 @@ class SmallCNN:
 
     def forward(self, x):
         """Return (class_logits, cache). Implement layer calls in order."""
-        # TODO: conv -> ReLU -> pool -> flatten -> dense.
-        # Cache layer caches, the ReLU pre-activation, and the pooled shape.
-        raise NotImplementedError
+        conv_out, conv_cache = self.conv.forward(x)
+        activated = relu(conv_out)
+        pooled, pool_cache = self.pool.forward(activated)
+        flat = pooled.reshape(pooled.shape[0], -1)
+        logits, dense_cache = self.dense.forward(flat)
+        cache = (conv_cache, conv_out, pool_cache, pooled.shape, dense_cache)
+        return logits, cache
 
     def backward(self, dlogits, cache):
         """Return (dx, grads) with keys conv_W, conv_b, dense_W, dense_b."""
-        # TODO: reverse the forward order, reshape the dense input gradient
-        # before pool backward, apply the ReLU mask, then backprop through conv.
-        raise NotImplementedError
+        conv_cache, conv_out, pool_cache, pooled_shape, dense_cache = cache
+        dflat, dense_grads = self.dense.backward(dlogits, dense_cache)
+        dpooled = dflat.reshape(pooled_shape)
+        dactivated = self.pool.backward(dpooled, pool_cache)
+        dconv_out = dactivated * (conv_out > 0)
+        dx, conv_grads = self.conv.backward(dconv_out, conv_cache)
+        grads = {
+            "conv_W": conv_grads["W"],
+            "conv_b": conv_grads["b"],
+            "dense_W": dense_grads["W"],
+            "dense_b": dense_grads["b"],
+        }
+        return dx, grads
