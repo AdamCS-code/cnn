@@ -1,7 +1,6 @@
 # Build a CNN from scratch
 
 Implement a small convolutional neural network using only Python and NumPy.
-This is a challenge scaffold: functions marked TODO are yours to implement.
 
 ## Setup and run
 
@@ -13,8 +12,7 @@ python -m pip install -r requirements.txt
 python -m pip install -e .
 python -m pytest -q
 ```
-
-Tests are expected to fail until you implement the TODOs. Work in this order:
+I implemented:
 
 1. Stable ReLU and softmax.
 2. Valid, stride-1 convolution forward pass.
